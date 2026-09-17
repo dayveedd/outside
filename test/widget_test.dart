@@ -8,6 +8,7 @@ import 'package:outside/logic/lesson/lesson_event.dart';
 import 'package:outside/logic/lesson/lesson_state.dart';
 import 'package:outside/logic/subscription/subscription_state.dart';
 import 'package:outside/presentation/screens/onboarding/onboarding_screen.dart';
+import 'package:outside/presentation/screens/reflection_modal/reflection_modal.dart';
 import 'package:outside/presentation/screens/splash/splash_screen.dart';
 import 'package:outside/presentation/widgets/account_action_dialog.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
@@ -538,6 +539,29 @@ void main() {
 
       repo.clearCache();
       expect(repo.hasCachedArchive('user_fresh'), isFalse);
+    });
+  });
+
+  group('Reflection Modal Tests', () {
+    testWidgets('renders scrollable reflection sheet with input and completion button', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ReflectionModal(
+              userId: 'user_test',
+              lessonId: 'lesson_test',
+              prompt: 'What changed your perspective today?',
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Daily Reflection'), findsOneWidget);
+      expect(find.text('What changed your perspective today?'), findsOneWidget);
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Save Journal & Complete Lesson'), findsOneWidget);
+      expect(find.text('Maybe Later'), findsOneWidget);
     });
   });
 }

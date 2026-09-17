@@ -63,6 +63,7 @@ class _DailyLessonScreenState extends State<DailyLessonScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (modalContext) => MultiBlocProvider(
         providers: [

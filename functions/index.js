@@ -96,7 +96,7 @@ const DOMAIN_TEMPLATES = [
   }
 ];
 
-const generateSingleLesson = async (dateStr, domain, docId, recentHooks = []) => {
+const generateSingleLesson = async (dateStr, domain, docId, recentHooks = [], attempt = 1) => {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     throw new Error("OPENROUTER_API_KEY is not configured in environment.");
@@ -107,63 +107,72 @@ const generateSingleLesson = async (dateStr, domain, docId, recentHooks = []) =>
     ? `Avoid repeating or echoing these recently covered concepts: ${recentHooks.slice(0, 8).join("; ")}.`
     : "";
 
-  const response = await axios.post(
-    "https://openrouter.ai/api/v1/chat/completions",
-    {
-      model: "meta-llama/llama-3.3-70b-instruct",
-      temperature: 0.9,
-      top_p: 0.95,
-      messages: [
-        {
-          role: "system",
-          content: "You are a master cross-disciplinary educator and storyteller for Outside, a micro-learning mobile app designed to broaden horizons and break cognitive echo chambers. The topics should be vibrant, fascinating, and diverse: gaming, arts and craft, social dynamics, music, everyday oddities, science, and mental models. Do not make every lesson purely dry academic philosophy. Keep the voice witty, curious, intellectually refreshing, and accessible. Format your response strictly as valid JSON without markdown wrapping or code blocks. JSON structure: {\"category\": \"Category Name\", \"hook\": \"A punchy, curious 1-2 sentence hook.\", \"idea\": \"2 to 3 engaging paragraphs explaining the concept clearly with vivid examples.\", \"whyItMatters\": \"1 to 2 paragraphs explaining how this shifts everyday perspective.\", \"everydayExample\": \"A relatable, modern real-world scenario.\", \"reflectionPrompt\": \"A thought-provoking journaling or conversation prompt.\", \"exploreMore\": [\"https://en.wikipedia.org/...\", \"https://...\"], \"readTimeMinutes\": 3}"
-        },
-        {
-          role: "user",
-          content: `Create an eye-opening lesson for category "${domain.category}" exploring the theme "${randomSubtheme}". Date: ${dateStr}. ${avoidClause} Ensure links point to real academic, historical, or cultural reference sources.`
-        }
-      ]
-    },
-    {
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "HTTP-Referer": "https://outside.app",
-        "X-Title": "Outside Micro-Learning",
-        "Content-Type": "application/json"
+  try {
+    const response = await axios.post(
+      "https://openrouter.ai/api/v1/chat/completions",
+      {
+        model: "meta-llama/llama-3.3-70b-instruct",
+        temperature: 0.9,
+        top_p: 0.95,
+        messages: [
+          {
+            role: "system",
+            content: "You are a master cross-disciplinary educator and storyteller for Outside, a micro-learning mobile app designed to broaden horizons and break cognitive echo chambers. The topics should be vibrant, fascinating, and diverse: gaming, arts and craft, social dynamics, music, everyday oddities, science, and mental models. Do not make every lesson purely dry academic philosophy. Keep the voice witty, curious, intellectually refreshing, and accessible. Format your response strictly as valid JSON without markdown wrapping or code blocks. JSON structure: {\"category\": \"Category Name\", \"hook\": \"A punchy, curious 1-2 sentence hook.\", \"idea\": \"2 to 3 engaging paragraphs explaining the concept clearly with vivid examples.\", \"whyItMatters\": \"1 to 2 paragraphs explaining how this shifts everyday perspective.\", \"everydayExample\": \"A relatable, modern real-world scenario.\", \"reflectionPrompt\": \"A thought-provoking journaling or conversation prompt.\", \"exploreMore\": [\"https://en.wikipedia.org/...\", \"https://...\"], \"readTimeMinutes\": 3}"
+          },
+          {
+            role: "user",
+            content: `Create an eye-opening lesson for category "${domain.category}" exploring the theme "${randomSubtheme}". Date: ${dateStr}. ${avoidClause} Ensure links point to real academic, historical, or cultural reference sources.`
+          }
+        ]
       },
-      timeout: 60000
+      {
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "HTTP-Referer": "https://outside.app",
+          "X-Title": "Outside Micro-Learning",
+          "Content-Type": "application/json"
+        },
+        timeout: 45000
+      }
+    );
+
+    const rawContent = response.data?.choices?.[0]?.message?.content;
+    if (!rawContent) {
+      throw new Error("No content received from OpenRouter completion.");
     }
-  );
 
-  const rawContent = response.data?.choices?.[0]?.message?.content;
-  if (!rawContent) {
-    throw new Error("No content received from OpenRouter completion.");
+    let cleanContent = rawContent.trim();
+    if (cleanContent.startsWith("```")) {
+      cleanContent = cleanContent.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    }
+
+    const lessonData = JSON.parse(cleanContent);
+    const db = admin.firestore();
+
+    const lessonPayload = {
+      id: docId,
+      publishDate: dateStr,
+      category: lessonData.category || domain.category,
+      hook: lessonData.hook || "",
+      idea: lessonData.idea || "",
+      whyItMatters: lessonData.whyItMatters || "",
+      everydayExample: lessonData.everydayExample || "",
+      reflectionPrompt: lessonData.reflectionPrompt || "",
+      exploreMore: Array.isArray(lessonData.exploreMore) ? lessonData.exploreMore : [],
+      readTimeMinutes: Number(lessonData.readTimeMinutes) || 3,
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    };
+
+    await db.collection("lessons").doc(docId).set(lessonPayload);
+    return lessonPayload;
+  } catch (err) {
+    if (attempt < 2) {
+      console.warn(`Attempt ${attempt} for ${docId} failed (${err.message}). Retrying in 2 seconds...`);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      return generateSingleLesson(dateStr, domain, docId, recentHooks, attempt + 1);
+    }
+    throw err;
   }
-
-  let cleanContent = rawContent.trim();
-  if (cleanContent.startsWith("```")) {
-    cleanContent = cleanContent.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-  }
-
-  const lessonData = JSON.parse(cleanContent);
-  const db = admin.firestore();
-
-  const lessonPayload = {
-    id: docId,
-    publishDate: dateStr,
-    category: lessonData.category || domain.category,
-    hook: lessonData.hook || "",
-    idea: lessonData.idea || "",
-    whyItMatters: lessonData.whyItMatters || "",
-    everydayExample: lessonData.everydayExample || "",
-    reflectionPrompt: lessonData.reflectionPrompt || "",
-    exploreMore: Array.isArray(lessonData.exploreMore) ? lessonData.exploreMore : [],
-    readTimeMinutes: Number(lessonData.readTimeMinutes) || 3,
-    createdAt: admin.firestore.FieldValue.serverTimestamp()
-  };
-
-  await db.collection("lessons").doc(docId).set(lessonPayload);
-  return lessonPayload;
 };
 
 const generateDailyPool = async (targetDateStr) => {
@@ -207,7 +216,12 @@ const generateDailyPool = async (targetDateStr) => {
   return successfulLessons;
 };
 
-exports.generateDailyLesson = onSchedule("0 0 * * *", async () => {
+exports.generateDailyLesson = onSchedule({
+  schedule: "0 0 * * *",
+  timeZone: "UTC",
+  timeoutSeconds: 300,
+  memory: "512MiB"
+}, async () => {
   try {
     const pool = await generateDailyPool();
     console.log(`Successfully generated daily pool of ${pool.length} lessons.`);
@@ -217,7 +231,7 @@ exports.generateDailyLesson = onSchedule("0 0 * * *", async () => {
   }
 });
 
-exports.manualGenerateDailyLesson = onRequest({ cors: true }, async (req, res) => {
+exports.manualGenerateDailyLesson = onRequest({ cors: true, timeoutSeconds: 300 }, async (req, res) => {
   try {
     const targetDate = req.query.date || req.body?.date;
     const pool = await generateDailyPool(targetDate);
@@ -232,7 +246,11 @@ exports.manualGenerateDailyLesson = onRequest({ cors: true }, async (req, res) =
   }
 });
 
-exports.broadcastMorningLesson = onSchedule("0 8 * * *", async () => {
+exports.broadcastMorningLesson = onSchedule({
+  schedule: "0 8 * * *",
+  timeZone: "UTC",
+  timeoutSeconds: 120
+}, async () => {
   try {
     const todayStr = getUtcDateString();
     const db = admin.firestore();
@@ -373,7 +391,12 @@ const sendStreakRemindersInternal = async () => {
   };
 };
 
-exports.sendEveningReminders = onSchedule("0 20 * * *", async () => {
+exports.sendEveningReminders = onSchedule({
+  schedule: "0 20 * * *",
+  timeZone: "UTC",
+  timeoutSeconds: 300,
+  memory: "512MiB"
+}, async () => {
   try {
     const result = await sendStreakRemindersInternal();
     console.log(`Evening streak reminders sent: ${result.streakHoldersNotified} streak holders, ${result.nonStreakUsersNotified} other users.`);
@@ -383,7 +406,7 @@ exports.sendEveningReminders = onSchedule("0 20 * * *", async () => {
   }
 });
 
-exports.manualSendEveningReminders = onRequest({ cors: true }, async (req, res) => {
+exports.manualSendEveningReminders = onRequest({ cors: true, timeoutSeconds: 300 }, async (req, res) => {
   try {
     const result = await sendStreakRemindersInternal();
     res.status(200).json({ success: true, ...result });
