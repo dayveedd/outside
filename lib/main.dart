@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'firebase_options.dart';
 import 'core/constants/constants.dart';
+import 'core/services/hybrid_ai_service.dart';
 import 'core/services/onesignal_service.dart';
 import 'core/services/revenuecat_service.dart';
 import 'core/theme/app_theme.dart';
@@ -31,6 +34,46 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  try {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode
+          ? const AppleDebugProvider()
+          : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+    );
+  } catch (e) {
+    debugPrint('Firebase App Check activation skipped: $e');
+  }
+
+  // Secondary FirebaseApp dedicated to Firebase AI Logic cloud inference
+  // (keeps Auth, Firestore, and OneSignal on the default `outside-e1f7a` project)
+  FirebaseApp? aiCloudApp;
+  try {
+    aiCloudApp = await Firebase.initializeApp(
+      name: 'hybrid_ai_cloud',
+      options: const FirebaseOptions(
+        apiKey: 'AIzaSyCJOLk4V5-R-CqrYRFeV3fMyf0G7AQ8rzo',
+        appId: '1:637258870888:ios:6059f69309ae4c027bcbdd',
+        messagingSenderId: '637258870888',
+        projectId: 'fb-ailogic26vrt-3336',
+        iosBundleId: 'com.outside.outside',
+      ),
+    );
+    await FirebaseAppCheck.instanceFor(app: aiCloudApp).activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode
+          ? const AppleDebugProvider()
+          : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+    );
+  } catch (e) {
+    debugPrint('Secondary AI FirebaseApp init skipped: $e');
+  }
+
+  await HybridAIService().initialize(cloudApp: aiCloudApp);
   await GoogleSignIn.instance.initialize();
   final onesignalService = OneSignalService();
   final revenueCatService = RevenueCatService();

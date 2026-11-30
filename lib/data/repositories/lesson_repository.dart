@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import '../../core/constants/constants.dart';
+import '../../core/services/hybrid_ai_service.dart';
 import '../models/lesson.dart';
 import '../models/user_activity.dart';
 
@@ -40,6 +42,7 @@ class LessonRepository {
   final Map<String, List<Lesson>> _userArchive = {};
   final Map<String, List<Lesson>> _userSavedLessons = {};
   final Map<String, Map<String, UserActivity>> _userActivities = {};
+  final Map<String, List<Lesson>> _hybridFallbackPools = {};
 
   bool hasCachedArchive(String userId) => _userArchive.containsKey(userId);
   bool hasCachedSaved(String userId) => _userSavedLessons.containsKey(userId);
@@ -70,34 +73,51 @@ class LessonRepository {
 
   Future<Lesson?> getDailyLesson({String? userId, DateTime? date}) async {
     final targetDateStr = formatDate(date ?? DateTime.now());
-
-    final snap = await _firestore
-        .collection(AppConstants.lessonsCollection)
-        .where('publishDate', isEqualTo: targetDateStr)
-        .get();
-
-    if (snap.docs.isNotEmpty) {
-      if (snap.docs.length == 1 || userId == null || userId.isEmpty) {
-        return Lesson.fromFirestore(snap.docs.first);
+    final pool = await getDailyLessonPool(date: date);
+    if (pool.isNotEmpty) {
+      if (pool.length == 1 || userId == null || userId.isEmpty) {
+        return pool.first;
       }
       final int userSeed = (userId.hashCode ^ targetDateStr.hashCode).abs();
-      final selectedDoc = snap.docs[userSeed % snap.docs.length];
-      return Lesson.fromFirestore(selectedDoc);
+      return pool[userSeed % pool.length];
     }
     return null;
   }
 
   Future<List<Lesson>> getDailyLessonPool({DateTime? date}) async {
     final targetDateStr = formatDate(date ?? DateTime.now());
-    final snap = await _firestore
-        .collection(AppConstants.lessonsCollection)
-        .where('publishDate', isEqualTo: targetDateStr)
-        .get();
+    try {
+      final snap = await _firestore
+          .collection(AppConstants.lessonsCollection)
+          .where('publishDate', isEqualTo: targetDateStr)
+          .get();
 
-    if (snap.docs.isNotEmpty) {
-      return snap.docs.map((doc) => Lesson.fromFirestore(doc)).toList();
+      if (snap.docs.isNotEmpty) {
+        return snap.docs.map((doc) => Lesson.fromFirestore(doc)).toList();
+      }
+    } catch (e) {
+      debugPrint('Firestore daily pool lookup failed ($e); attempting Hybrid AI fallback.');
     }
-    return [];
+
+    // Return cached hybrid fallback lesson if already generated for this date
+    if (_hybridFallbackPools.containsKey(targetDateStr)) {
+      return _hybridFallbackPools[targetDateStr]!;
+    }
+
+    // Option A (PREFER_IN_CLOUD): Self-healing 3-perspective Hybrid AI pool
+    // (Gemini Cloud with exploreMore links -> automatic On-Device offline fallback)
+    try {
+      final pool = await HybridAIService()
+          .generateDailyLessonPoolFallback(targetDateStr);
+      if (pool.isNotEmpty) {
+        _hybridFallbackPools[targetDateStr] = pool;
+        return pool;
+      }
+      return [];
+    } catch (e) {
+      debugPrint('Hybrid AI daily lesson fallback unavailable: $e');
+      return [];
+    }
   }
 
   Future<List<Lesson>> getArchive({

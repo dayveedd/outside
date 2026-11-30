@@ -58,67 +58,76 @@ class EditorialCard extends StatelessWidget {
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          lesson.category.toUpperCase(),
-                          style: AppTypography.uiSemiBold.copyWith(
-                            color: AppColors.primary,
-                            fontSize: 11,
-                            letterSpacing: 1.5,
-                          ),
-                        ),
-                      ),
-                      if (isAlternative) ...[
-                        const SizedBox(width: 8),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.25),
+                            color: AppColors.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            lesson.category.toUpperCase(),
+                            style: AppTypography.uiSemiBold.copyWith(
+                              color: AppColors.primary,
+                              fontSize: 11,
+                              letterSpacing: 1.2,
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.alt_route_rounded,
-                                size: 11,
-                                color: AppColors.primary,
+                        ),
+                        if (isAlternative)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.25),
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'ALT ANGLE',
-                                style: AppTypography.uiSemiBold.copyWith(
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.alt_route_rounded,
+                                  size: 11,
                                   color: AppColors.primary,
-                                  fontSize: 9,
-                                  letterSpacing: 0.8,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Text(
+                                  'ALT ANGLE',
+                                  style: AppTypography.uiSemiBold.copyWith(
+                                    color: AppColors.primary,
+                                    fontSize: 9,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.menu_book_rounded, size: 14, color: AppColors.textSecondary),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${lesson.readTimeMinutes} min read',
+                          style: AppTypography.caption,
                         ),
                       ],
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      const Icon(Icons.menu_book_rounded, size: 14, color: AppColors.textSecondary),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${lesson.readTimeMinutes} min read',
-                        style: AppTypography.caption,
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),

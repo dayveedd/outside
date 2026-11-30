@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/services/hybrid_ai_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../logic/lesson/lesson_bloc.dart';
 import '../../../logic/lesson/lesson_event.dart';
+import '../../widgets/hybrid_source_badge.dart';
 
 class ReflectionModal extends StatefulWidget {
   final String userId;
   final String lessonId;
   final String prompt;
+  final String? lessonHook;
 
   const ReflectionModal({
     super.key,
     required this.userId,
     required this.lessonId,
     required this.prompt,
+    this.lessonHook,
   });
 
   @override
@@ -24,6 +28,9 @@ class _ReflectionModalState extends State<ReflectionModal> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   bool _isSubmitting = false;
+  bool _isCoaching = false;
+  HybridAIResult? _coachResult;
+  String? _coachError;
 
   @override
   void initState() {
@@ -38,6 +45,43 @@ class _ReflectionModalState extends State<ReflectionModal> {
     _focusNode.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _requestSocraticNudge() async {
+    FocusScope.of(context).unfocus();
+    final note = _controller.text.trim();
+    if (note.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Write a sentence first so the private coach can respond.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isCoaching = true;
+      _coachError = null;
+    });
+
+    try {
+      final result = await HybridAIService().generateSocraticReflection(
+        reflectionPrompt: widget.prompt,
+        userReflection: note,
+        lessonContext: widget.lessonHook,
+      );
+      if (!mounted) return;
+      setState(() {
+        _coachResult = result;
+        _isCoaching = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _coachError = e.toString();
+        _isCoaching = false;
+      });
+    }
   }
 
   void _submitReflection() {
@@ -194,7 +238,56 @@ class _ReflectionModalState extends State<ReflectionModal> {
                     ),
                     style: AppTypography.body,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _isCoaching ? null : _requestSocraticNudge,
+                    icon: _isCoaching
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.lock_outline_rounded, size: 18),
+                    label: Text(
+                      _isCoaching
+                          ? 'Thinking privately on-device...'
+                          : 'Private Socratic Nudge (On-Device AI)',
+                    ),
+                  ),
+                  if (_coachError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _coachError!,
+                      style: AppTypography.caption.copyWith(color: AppColors.error),
+                    ),
+                  ],
+                  if (_coachResult != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          HybridSourceBadge(result: _coachResult!),
+                          const SizedBox(height: 8),
+                          Text(
+                            _coachResult!.text,
+                            style: AppTypography.body.copyWith(
+                              fontSize: 14,
+                              color: AppColors.secondary,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
                   ElevatedButton(
                     onPressed: _isSubmitting ? null : _submitReflection,
                     child: _isSubmitting

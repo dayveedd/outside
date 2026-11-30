@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/services/hybrid_ai_service.dart';
 import '../../../core/services/onesignal_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/lesson.dart';
@@ -13,7 +14,9 @@ import '../../../logic/lesson/lesson_state.dart';
 import '../../../logic/streak/streak_bloc.dart';
 import '../../../logic/streak/streak_event.dart';
 import '../../../logic/streak/streak_state.dart';
+import '../../widgets/ai_lesson_lens_card.dart';
 import '../../widgets/editorial_card.dart';
+import '../../widgets/hybrid_source_badge.dart';
 import '../../widgets/share_card_view.dart';
 import '../../widgets/streak_badge.dart';
 import '../../widgets/streak_stats_modal.dart';
@@ -58,7 +61,12 @@ class _DailyLessonScreenState extends State<DailyLessonScreen> {
     }
   }
 
-  void _openReflectionModal(BuildContext context, String lessonId, String prompt) {
+  void _openReflectionModal(
+    BuildContext context,
+    String lessonId,
+    String prompt, {
+    String? lessonHook,
+  }) {
     final streakBloc = context.read<StreakBloc>();
     showModalBottomSheet(
       context: context,
@@ -74,6 +82,7 @@ class _DailyLessonScreenState extends State<DailyLessonScreen> {
           userId: _currentUserId!,
           lessonId: lessonId,
           prompt: prompt,
+          lessonHook: lessonHook,
         ),
       ),
     ).then((_) {
@@ -691,6 +700,36 @@ class _DailyLessonScreenState extends State<DailyLessonScreen> {
                                   )
                                 : const SizedBox(width: double.infinity, height: 0),
                           ),
+                          if (HybridAIService().getFallbackLessonMeta(lesson.id) != null) ...[
+                            Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(bottom: 14),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'SELF-HEALING HYBRID EDITION',
+                                    style: AppTypography.caption.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.2,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  HybridSourceBadge(
+                                    result: HybridAIService().getFallbackLessonMeta(lesson.id)!,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           KeyedSubtree(
                             key: ValueKey(lesson.id),
                             child: EditorialCard(
@@ -698,6 +737,8 @@ class _DailyLessonScreenState extends State<DailyLessonScreen> {
                               isAlternative: isAlternative,
                             ),
                           ),
+                          const SizedBox(height: 16),
+                          AiLessonLensCard(lesson: lesson),
                           const SizedBox(height: 24),
                           if (isRead) ...[
                             Container(
@@ -743,7 +784,12 @@ class _DailyLessonScreenState extends State<DailyLessonScreen> {
                             ),
                           ] else ...[
                             ElevatedButton.icon(
-                              onPressed: () => _openReflectionModal(context, lesson.id, lesson.reflectionPrompt),
+                              onPressed: () => _openReflectionModal(
+                                context,
+                                lesson.id,
+                                lesson.reflectionPrompt,
+                                lessonHook: lesson.hook,
+                              ),
                               icon: const Icon(Icons.edit_note_rounded),
                               label: const Text('Journal Reflection & Complete'),
                               style: ElevatedButton.styleFrom(

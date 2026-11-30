@@ -13,6 +13,7 @@ import '../../../logic/streak/streak_bloc.dart';
 import '../../../logic/subscription/subscription_bloc.dart';
 import '../../../logic/subscription/subscription_event.dart';
 import '../../../logic/subscription/subscription_state.dart';
+import '../../widgets/blindspot_bridge_sheet.dart';
 import '../../widgets/editorial_card.dart';
 
 class ArchiveScreen extends StatefulWidget {
@@ -175,6 +176,84 @@ class ArchiveScreenState extends State<ArchiveScreen> {
 
                   return Column(
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                        child: InkWell(
+                          onTap: () {
+                            final completedCats = completedLessons
+                                .map((l) => l.category)
+                                .toList();
+                            final reflections = activities.values
+                                .map((a) => a.reflectionNote?.trim() ?? '')
+                                .where((note) => note.isNotEmpty)
+                                .toList();
+                            BlindspotBridgeSheet.show(
+                              context,
+                              completedCategories: completedCats,
+                              recentReflections: reflections,
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.hub_outlined,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Blindspot Bridge • Hybrid AI',
+                                        style: AppTypography.uiSemiBold.copyWith(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Extract private themes on-device & craft a custom lesson for your blind spot',
+                                        style: AppTypography.caption.copyWith(
+                                          color: Colors.white.withValues(alpha: 0.85),
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                         child: Container(

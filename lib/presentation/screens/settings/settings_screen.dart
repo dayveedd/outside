@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/constants.dart';
+import '../../../core/services/hybrid_ai_service.dart';
 import '../../../core/services/onesignal_service.dart';
 import '../../../logic/auth/auth_bloc.dart';
 import '../../../logic/auth/auth_event.dart';
@@ -155,6 +156,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 },
               ),
             ),
+            const SizedBox(height: 16),
+            _buildHybridAiInspectorCard(),
             const SizedBox(height: 16),
             ValueListenableBuilder<bool>(
               valueListenable: OneSignalService().permissionNotifier,
@@ -339,6 +342,180 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildHybridAiInspectorCard() {
+    final hybridService = HybridAIService();
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppShapes.cardRadius),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.memory_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Hybrid AI Engine',
+                    style: AppTypography.uiSemiBold.copyWith(
+                      fontSize: 14,
+                      color: AppColors.secondary,
+                    ),
+                  ),
+                ],
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                color: AppColors.textSecondary,
+                tooltip: 'Re-check On-Device Model',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => hybridService.checkOnDeviceStatus(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ValueListenableBuilder<OnDeviceEngineStatus>(
+            valueListenable: hybridService.statusNotifier,
+            builder: (context, status, _) {
+              final badgeBg = status.available
+                  ? const Color(0xFFECFDF5)
+                  : const Color(0xFFEFF6FF);
+              final badgeFg = status.available
+                  ? const Color(0xFF047857)
+                  : AppColors.primary;
+
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          status.available
+                              ? Icons.bolt_rounded
+                              : Icons.cloud_done_outlined,
+                          size: 16,
+                          color: badgeFg,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            status.engine,
+                            style: AppTypography.uiSemiBold.copyWith(
+                              fontSize: 13,
+                              color: badgeFg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      status.detail,
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'INFERENCE ROUTING MODE',
+            style: AppTypography.caption.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.0,
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ValueListenableBuilder<HybridInferenceMode>(
+            valueListenable: hybridService.modeNotifier,
+            builder: (context, currentMode, _) {
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildModeChip(
+                    label: 'Auto (Hybrid)',
+                    mode: HybridInferenceMode.preferOnDevice,
+                    currentMode: currentMode,
+                    onSelected: () => hybridService.preferredMode =
+                        HybridInferenceMode.preferOnDevice,
+                  ),
+                  _buildModeChip(
+                    label: 'On-Device Only',
+                    mode: HybridInferenceMode.onlyOnDevice,
+                    currentMode: currentMode,
+                    onSelected: () => hybridService.preferredMode =
+                        HybridInferenceMode.onlyOnDevice,
+                  ),
+                  _buildModeChip(
+                    label: 'Cloud Only',
+                    mode: HybridInferenceMode.onlyInCloud,
+                    currentMode: currentMode,
+                    onSelected: () => hybridService.preferredMode =
+                        HybridInferenceMode.onlyInCloud,
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModeChip({
+    required String label,
+    required HybridInferenceMode mode,
+    required HybridInferenceMode currentMode,
+    required VoidCallback onSelected,
+  }) {
+    final selected = mode == currentMode;
+    return ChoiceChip(
+      selected: selected,
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: selected ? Colors.white : AppColors.textPrimary,
+        ),
+      ),
+      backgroundColor: AppColors.background,
+      selectedColor: AppColors.primary,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: selected ? AppColors.primary : AppColors.border,
+        ),
+      ),
+      onSelected: (_) => onSelected(),
     );
   }
 }

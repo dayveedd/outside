@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:outside/core/services/hybrid_ai_service.dart';
 import 'package:outside/data/models/lesson.dart';
 import 'package:outside/data/models/user_activity.dart';
 import 'package:outside/data/models/user_streak.dart';
@@ -11,6 +12,8 @@ import 'package:outside/presentation/screens/onboarding/onboarding_screen.dart';
 import 'package:outside/presentation/screens/reflection_modal/reflection_modal.dart';
 import 'package:outside/presentation/screens/splash/splash_screen.dart';
 import 'package:outside/presentation/widgets/account_action_dialog.dart';
+import 'package:outside/presentation/widgets/ai_lesson_lens_card.dart';
+import 'package:outside/presentation/widgets/hybrid_source_badge.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
 void main() {
@@ -560,8 +563,68 @@ void main() {
       expect(find.text('What changed your perspective today?'), findsOneWidget);
       expect(find.byType(SingleChildScrollView), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Private Socratic Nudge (On-Device AI)'), findsOneWidget);
       expect(find.text('Save Journal & Complete Lesson'), findsOneWidget);
       expect(find.text('Maybe Later'), findsOneWidget);
+    });
+  });
+
+  group('Hybrid AI UI Tests', () {
+    testWidgets('HybridSourceBadge renders on-device and cloud indicators', (tester) async {
+      const localResult = HybridAIResult(
+        text: 'Local insight',
+        source: InferenceSource.onDevice,
+        engine: 'Gemini Nano (AICore)',
+        latencyMs: 140,
+      );
+      const cloudResult = HybridAIResult(
+        text: 'Cloud insight',
+        source: InferenceSource.inCloud,
+        engine: 'Gemini Cloud (gemini-3.8-flash)',
+        latencyMs: 620,
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                HybridSourceBadge(result: localResult),
+                HybridSourceBadge(result: cloudResult),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.textContaining('On-Device • Gemini Nano (AICore)'), findsOneWidget);
+      expect(find.textContaining('Cloud • Gemini Cloud (gemini-3.8-flash)'), findsOneWidget);
+    });
+
+    testWidgets('AiLessonLensCard renders all three hybrid lens chips', (tester) async {
+      final lesson = Lesson(
+        id: 'lens_test',
+        publishDate: '2026-11-30',
+        category: 'Cognitive Science',
+        hook: 'Why choice overload stalls decisions.',
+        idea: 'Having too many options increases cognitive friction.',
+        whyItMatters: 'Constraints unlock clarity.',
+        everydayExample: 'Scrolling streaming menus for 20 minutes.',
+        reflectionPrompt: 'Where can you reduce choices today?',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AiLessonLensCard(lesson: lesson),
+          ),
+        ),
+      );
+
+      expect(find.text('HYBRID AI LENS'), findsOneWidget);
+      expect(find.text('ELI5 & Analogy • Local'), findsOneWidget);
+      expect(find.text("Devil's Advocate • Local"), findsOneWidget);
+      expect(find.text('Live World Context • Cloud'), findsOneWidget);
     });
   });
 }
