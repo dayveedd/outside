@@ -29,6 +29,37 @@ import 'presentation/screens/splash/splash_screen.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
+FirebaseOptions? buildSecondaryAiFirebaseOptions(
+  TargetPlatform platform, {
+  String androidApiKey = const String.fromEnvironment('AI_CLOUD_ANDROID_API_KEY'),
+  String androidAppId = const String.fromEnvironment('AI_CLOUD_ANDROID_APP_ID'),
+  String iosApiKey = const String.fromEnvironment('AI_CLOUD_IOS_API_KEY'),
+  String iosAppId = const String.fromEnvironment('AI_CLOUD_IOS_APP_ID'),
+  String senderId = const String.fromEnvironment('AI_CLOUD_SENDER_ID'),
+  String projectId = const String.fromEnvironment('AI_CLOUD_PROJECT_ID'),
+}) {
+  if (senderId.isEmpty || projectId.isEmpty) return null;
+
+  if (platform == TargetPlatform.android) {
+    if (androidApiKey.isEmpty || androidAppId.isEmpty) return null;
+    return FirebaseOptions(
+      apiKey: androidApiKey,
+      appId: androidAppId,
+      messagingSenderId: senderId,
+      projectId: projectId,
+    );
+  }
+
+  if (iosApiKey.isEmpty || iosAppId.isEmpty) return null;
+  return FirebaseOptions(
+    apiKey: iosApiKey,
+    appId: iosAppId,
+    messagingSenderId: senderId,
+    projectId: projectId,
+    iosBundleId: 'com.outside.outside',
+  );
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
@@ -47,38 +78,30 @@ void main() async {
     debugPrint('Firebase App Check activation skipped: $e');
   }
 
-  // Secondary FirebaseApp dedicated to Firebase AI Logic cloud inference
-  // (keeps Auth, Firestore, and OneSignal on the default `outside-e1f7a` project)
+  // Optional secondary FirebaseApp dedicated to Firebase AI Logic cloud inference.
+  // Supply via --dart-define or --dart-define-from-file=ai_cloud.json to route
+  // cloud AI calls to a separate Firebase project while keeping Auth, Firestore,
+  // and OneSignal on the default project. When omitted, HybridAIService uses
+  // the default FirebaseApp automatically.
   FirebaseApp? aiCloudApp;
-  try {
-    final aiOptions = defaultTargetPlatform == TargetPlatform.android
-        ? const FirebaseOptions(
-            apiKey: 'AIzaSyDZ0vOFpOCbk7BXjZ207HV59QZt1luHz4Y',
-            appId: '1:637258870888:android:b57ce83b42b086807bcbdd',
-            messagingSenderId: '637258870888',
-            projectId: 'fb-ailogic26vrt-3336',
-          )
-        : const FirebaseOptions(
-            apiKey: 'AIzaSyCJOLk4V5-R-CqrYRFeV3fMyf0G7AQ8rzo',
-            appId: '1:637258870888:ios:6059f69309ae4c027bcbdd',
-            messagingSenderId: '637258870888',
-            projectId: 'fb-ailogic26vrt-3336',
-            iosBundleId: 'com.outside.outside',
-          );
-    aiCloudApp = await Firebase.initializeApp(
-      name: 'hybrid_ai_cloud',
-      options: aiOptions,
-    );
-    await FirebaseAppCheck.instanceFor(app: aiCloudApp).activate(
-      providerAndroid: kDebugMode
-          ? const AndroidDebugProvider()
-          : const AndroidPlayIntegrityProvider(),
-      providerApple: kDebugMode
-          ? const AppleDebugProvider()
-          : const AppleAppAttestWithDeviceCheckFallbackProvider(),
-    );
-  } catch (e) {
-    debugPrint('Secondary AI FirebaseApp init skipped: $e');
+  final aiOptions = buildSecondaryAiFirebaseOptions(defaultTargetPlatform);
+  if (aiOptions != null) {
+    try {
+      aiCloudApp = await Firebase.initializeApp(
+        name: 'hybrid_ai_cloud',
+        options: aiOptions,
+      );
+      await FirebaseAppCheck.instanceFor(app: aiCloudApp).activate(
+        providerAndroid: kDebugMode
+            ? const AndroidDebugProvider()
+            : const AndroidPlayIntegrityProvider(),
+        providerApple: kDebugMode
+            ? const AppleDebugProvider()
+            : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+      );
+    } catch (e) {
+      debugPrint('Secondary AI FirebaseApp init skipped: $e');
+    }
   }
 
   await HybridAIService().initialize(cloudApp: aiCloudApp);

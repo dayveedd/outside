@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outside/core/services/hybrid_ai_service.dart';
+import 'package:outside/main.dart' show buildSecondaryAiFirebaseOptions;
 import 'package:outside/data/models/lesson.dart';
 import 'package:outside/data/models/user_activity.dart';
 import 'package:outside/data/models/user_streak.dart';
@@ -625,6 +626,41 @@ void main() {
       expect(find.text('ELI5 & Analogy • Local'), findsOneWidget);
       expect(find.text("Devil's Advocate • Local"), findsOneWidget);
       expect(find.text('Live World Context • Cloud'), findsOneWidget);
+    });
+
+    test('buildSecondaryAiFirebaseOptions returns null when env vars are omitted', () {
+      expect(buildSecondaryAiFirebaseOptions(TargetPlatform.iOS), isNull);
+      expect(buildSecondaryAiFirebaseOptions(TargetPlatform.android), isNull);
+    });
+
+    test('buildSecondaryAiFirebaseOptions selects platform-specific options when configured', () {
+      final androidOpts = buildSecondaryAiFirebaseOptions(
+        TargetPlatform.android,
+        androidApiKey: 'test_android_key',
+        androidAppId: '1:123:android:abc',
+        iosApiKey: 'test_ios_key',
+        iosAppId: '1:123:ios:def',
+        senderId: '123',
+        projectId: 'test-project',
+      );
+      final iosOpts = buildSecondaryAiFirebaseOptions(
+        TargetPlatform.iOS,
+        androidApiKey: 'test_android_key',
+        androidAppId: '1:123:android:abc',
+        iosApiKey: 'test_ios_key',
+        iosAppId: '1:123:ios:def',
+        senderId: '123',
+        projectId: 'test-project',
+      );
+
+      expect(androidOpts, isNotNull);
+      expect(androidOpts!.apiKey, 'test_android_key');
+      expect(androidOpts.appId, '1:123:android:abc');
+
+      expect(iosOpts, isNotNull);
+      expect(iosOpts!.apiKey, 'test_ios_key');
+      expect(iosOpts.appId, '1:123:ios:def');
+      expect(iosOpts.iosBundleId, 'com.outside.outside');
     });
   });
 }

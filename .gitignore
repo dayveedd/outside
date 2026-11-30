@@ -48,6 +48,9 @@ app.*.map.json
 .env
 .env.*
 *.env
+ai_cloud.json
+ai_cloud.*.json
+!ai_cloud.example.json
 functions/.env
 functions/.env.*
 functions/npm_cache/

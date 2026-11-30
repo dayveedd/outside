@@ -24,11 +24,19 @@ class MainActivity : FlutterActivity() {
     private val channelName = "com.outside.outside/hybrid_ai"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private fun resolveAiFirebaseApp(): FirebaseApp {
+    private fun resolveAiFirebaseApp(): Pair<FirebaseApp, Boolean> {
         return try {
-            FirebaseApp.getInstance("hybrid_ai_cloud")
+            FirebaseApp.getInstance("hybrid_ai_cloud") to true
         } catch (_: Exception) {
-            Firebase.app
+            Firebase.app to false
+        }
+    }
+
+    private fun resolveBackend(isSecondaryApp: Boolean): GenerativeBackend {
+        return if (isSecondaryApp) {
+            GenerativeBackend.agentPlatform(location = "global")
+        } else {
+            GenerativeBackend.googleAI()
         }
     }
 
@@ -45,10 +53,10 @@ class MainActivity : FlutterActivity() {
                                 // Check whether Android AICore / Gemini Nano is provisioned on this device
                                 val status = withContext(Dispatchers.IO) {
                                     try {
-                                        val aiApp = resolveAiFirebaseApp()
+                                        val (aiApp, isSecondary) = resolveAiFirebaseApp()
                                         val probeModel = Firebase.ai(
                                             app = aiApp,
-                                            backend = GenerativeBackend.agentPlatform(location = "global")
+                                            backend = resolveBackend(isSecondary)
                                         ).generativeModel(
                                             modelName = "gemini-3.8-flash",
                                             onDeviceConfig = OnDeviceConfig(
@@ -101,11 +109,11 @@ class MainActivity : FlutterActivity() {
                             val startMs = System.currentTimeMillis()
                             try {
                                 val responseMap = withContext(Dispatchers.IO) {
-                                    val aiApp = resolveAiFirebaseApp()
+                                    val (aiApp, isSecondary) = resolveAiFirebaseApp()
                                     val onDeviceConfig = OnDeviceConfig(mode = inferenceMode)
                                     val model = Firebase.ai(
                                         app = aiApp,
-                                        backend = GenerativeBackend.agentPlatform(location = "global")
+                                        backend = resolveBackend(isSecondary)
                                     ).generativeModel(
                                         modelName = cloudModel,
                                         onDeviceConfig = onDeviceConfig,
