@@ -51,15 +51,23 @@ void main() async {
   // (keeps Auth, Firestore, and OneSignal on the default `outside-e1f7a` project)
   FirebaseApp? aiCloudApp;
   try {
+    final aiOptions = defaultTargetPlatform == TargetPlatform.android
+        ? const FirebaseOptions(
+            apiKey: 'AIzaSyDZ0vOFpOCbk7BXjZ207HV59QZt1luHz4Y',
+            appId: '1:637258870888:android:b57ce83b42b086807bcbdd',
+            messagingSenderId: '637258870888',
+            projectId: 'fb-ailogic26vrt-3336',
+          )
+        : const FirebaseOptions(
+            apiKey: 'AIzaSyCJOLk4V5-R-CqrYRFeV3fMyf0G7AQ8rzo',
+            appId: '1:637258870888:ios:6059f69309ae4c027bcbdd',
+            messagingSenderId: '637258870888',
+            projectId: 'fb-ailogic26vrt-3336',
+            iosBundleId: 'com.outside.outside',
+          );
     aiCloudApp = await Firebase.initializeApp(
       name: 'hybrid_ai_cloud',
-      options: const FirebaseOptions(
-        apiKey: 'AIzaSyCJOLk4V5-R-CqrYRFeV3fMyf0G7AQ8rzo',
-        appId: '1:637258870888:ios:6059f69309ae4c027bcbdd',
-        messagingSenderId: '637258870888',
-        projectId: 'fb-ailogic26vrt-3336',
-        iosBundleId: 'com.outside.outside',
-      ),
+      options: aiOptions,
     );
     await FirebaseAppCheck.instanceFor(app: aiCloudApp).activate(
       providerAndroid: kDebugMode
@@ -74,7 +82,10 @@ void main() async {
   }
 
   await HybridAIService().initialize(cloudApp: aiCloudApp);
-  await GoogleSignIn.instance.initialize();
+  await GoogleSignIn.instance.initialize(
+    serverClientId:
+        '424450675075-bnv6h111tuo7feghhr6vvvebu3qj1mmr.apps.googleusercontent.com',
+  );
   final onesignalService = OneSignalService();
   final revenueCatService = RevenueCatService();
   await onesignalService.initialize();

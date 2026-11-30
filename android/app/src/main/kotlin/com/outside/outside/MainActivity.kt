@@ -1,13 +1,15 @@
 package com.outside.outside
 
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.InferenceMode
 import com.google.firebase.ai.InferenceSource
 import com.google.firebase.ai.OnDeviceConfig
 import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.content
+import com.google.firebase.app
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -22,6 +24,14 @@ class MainActivity : FlutterActivity() {
     private val channelName = "com.outside.outside/hybrid_ai"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    private fun resolveAiFirebaseApp(): FirebaseApp {
+        return try {
+            FirebaseApp.getInstance("hybrid_ai_cloud")
+        } catch (_: Exception) {
+            Firebase.app
+        }
+    }
+
     @OptIn(PublicPreviewAPI::class)
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -35,8 +45,10 @@ class MainActivity : FlutterActivity() {
                                 // Check whether Android AICore / Gemini Nano is provisioned on this device
                                 val status = withContext(Dispatchers.IO) {
                                     try {
+                                        val aiApp = resolveAiFirebaseApp()
                                         val probeModel = Firebase.ai(
-                                            backend = GenerativeBackend.googleAI()
+                                            app = aiApp,
+                                            backend = GenerativeBackend.agentPlatform(location = "global")
                                         ).generativeModel(
                                             modelName = "gemini-3.8-flash",
                                             onDeviceConfig = OnDeviceConfig(
@@ -89,9 +101,11 @@ class MainActivity : FlutterActivity() {
                             val startMs = System.currentTimeMillis()
                             try {
                                 val responseMap = withContext(Dispatchers.IO) {
+                                    val aiApp = resolveAiFirebaseApp()
                                     val onDeviceConfig = OnDeviceConfig(mode = inferenceMode)
                                     val model = Firebase.ai(
-                                        backend = GenerativeBackend.googleAI()
+                                        app = aiApp,
+                                        backend = GenerativeBackend.agentPlatform(location = "global")
                                     ).generativeModel(
                                         modelName = cloudModel,
                                         onDeviceConfig = onDeviceConfig,
